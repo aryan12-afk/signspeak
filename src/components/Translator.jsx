@@ -4,6 +4,7 @@ import SignGuide from './SignGuide';
 import UserAuth from './UserAuth';
 import SignInPrompt from './SignInPrompt';
 import { addSignToBuffer, clearSignBuffer, textToSignGuidance } from '../services/geminiService';
+import SignVisualizer from './SignVisualizer';
 import { SIGN_LIBRARY } from '../config/signs';
 import { onAuthChange, saveTranslation, getUserTranslations, signInWithGoogle } from '../config/firebase.config';
 import '../styles/Translator.css';
@@ -30,6 +31,7 @@ const Translator = () => {
     const [inputText, setInputText] = useState('');
     const [signSequence, setSignSequence] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
+    const [isPlaying, setIsPlaying] = useState(false); // Playback state
 
     const speechSynthRef = useRef(null);
 
@@ -130,7 +132,16 @@ const Translator = () => {
         try {
             const result = await textToSignGuidance(inputText);
             if (result.success && result.signs.length > 0) {
-                setSignSequence(result.signs);
+                // Map sign names to full sign objects from library to get visual assets
+                const fullSignObjects = result.signs.map(signName => {
+                    const foundSign = Object.values(SIGN_LIBRARY).find(
+                        s => s.name.toUpperCase() === signName.toUpperCase()
+                    );
+                    return foundSign || { name: signName, visual: null }; // Fallback if sign not in library
+                });
+
+                setSignSequence(fullSignObjects);
+                setIsPlaying(true); // Auto-play on conversion
             } else {
                 alert('Could not convert text to signs. Please try a simpler phrase.');
             }
@@ -145,6 +156,7 @@ const Translator = () => {
     const clearTextToSign = () => {
         setInputText('');
         setSignSequence([]);
+        setIsPlaying(false);
     };
 
     useEffect(() => {
@@ -340,26 +352,34 @@ const Translator = () => {
                         {/* Sign Sequence Display */}
                         {signSequence.length > 0 && (
                             <div className="sign-sequence-display">
-                                <h3>Sign This Sequence:</h3>
-                                <div className="sign-sequence-list">
-                                    {signSequence.map((signName, index) => {
-                                        const signInfo = Object.values(SIGN_LIBRARY).find(
-                                            s => s.name.toUpperCase() === signName.toUpperCase()
-                                        );
+                                <h3>Sign Sequence</h3>
 
-                                        return (
-                                            <div key={index} className="sign-sequence-card">
-                                                <div className="sequence-number">{index + 1}</div>
-                                                <div className="sign-name">{signName}</div>
-                                                {signInfo && (
-                                                    <div className="sign-description">{signInfo.description}</div>
-                                                )}
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                                <div className="sequence-tip">
-                                    💡 <strong>Tip:</strong> Perform these signs in order. Check the Sign Guide for detailed instructions!
+                                <SignVisualizer
+                                    sequence={signSequence}
+                                    isPlaying={isPlaying}
+                                    onComplete={() => setIsPlaying(false)}
+                                />
+
+                                <div className="sequence-controls" style={{ marginTop: '1rem', display: 'flex', justifyContent: 'center' }}>
+                                    <button
+                                        className="btn-play"
+                                        onClick={() => setIsPlaying(!isPlaying)}
+                                        style={{
+                                            background: isPlaying ? '#ff4444' : '#00d4ff',
+                                            border: 'none',
+                                            padding: '10px 24px',
+                                            borderRadius: '30px',
+                                            color: isPlaying ? 'white' : 'black',
+                                            fontWeight: 'bold',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '8px',
+                                            fontSize: '1.1rem'
+                                        }}
+                                    >
+                                        {isPlaying ? '⏸️ Pause' : '▶️ Play Sequence'}
+                                    </button>
                                 </div>
                             </div>
                         )}
